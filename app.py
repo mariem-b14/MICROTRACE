@@ -229,6 +229,110 @@ if st.button("▶ Run Analysis", use_container_width=True):
             "Higher-response patterns",
             higher_patterns
         )
+        
+        # ----------------------------------
+        # SIMULATED MICROSCOPY FIELD
+        # ----------------------------------
+
+        import time
+        from matplotlib.patches import Ellipse
+
+        st.divider()
+        st.subheader("Live cell-field visualization")
+
+        st.caption(
+            "Animated synthetic cell field — "
+            "orange marks model-flagged higher-response patterns, "
+            "not confirmed resistant bacteria."
+        )
+
+        # Keep the animation lightweight
+        visual_count = min(cell_count, 90)
+
+        rng_visual = np.random.default_rng(2026)
+
+        x_positions = rng_visual.uniform(0, 10, visual_count)
+        y_positions = rng_visual.uniform(0, 6, visual_count)
+
+        x_speed = rng_visual.uniform(-0.035, 0.035, visual_count)
+        y_speed = rng_visual.uniform(-0.025, 0.025, visual_count)
+
+        # Use the model's existing predictions
+        visual_labels = predictions[:visual_count]
+
+        fig, ax = plt.subplots(figsize=(10, 5))
+
+        fig.patch.set_facecolor("#101820")
+        ax.set_facecolor("#101820")
+
+        ax.set_xlim(0, 10)
+        ax.set_ylim(0, 6)
+        ax.set_xticks([])
+        ax.set_yticks([])
+
+        ax.set_title(
+            "MICROTRACE | Synthetic microscopy simulation",
+            color="#7DD3FC",
+            pad=15
+        )
+
+        for spine in ax.spines.values():
+            spine.set_color("#345064")
+
+        cells = []
+
+        for i in range(visual_count):
+            if visual_labels[i] == 1:
+                cell_color = "#FBBF24"
+            else:
+                cell_color = "#38BDF8"
+
+            cell = Ellipse(
+                (x_positions[i], y_positions[i]),
+                width=0.22,
+                height=0.09,
+                angle=rng_visual.uniform(0, 180),
+                facecolor=cell_color,
+                edgecolor="white",
+                linewidth=0.35,
+                alpha=0.9
+            )
+
+            ax.add_patch(cell)
+            cells.append(cell)
+
+        animation_area = st.empty()
+
+        for frame in range(30):
+            x_positions += x_speed
+            y_positions += y_speed
+
+            # Wrap cells around the field edges
+            x_positions %= 10
+            y_positions %= 6
+
+            for i, cell in enumerate(cells):
+                cell.center = (
+                    x_positions[i],
+                    y_positions[i]
+                )
+
+                cell.angle += 2
+
+            animation_area.pyplot(
+                fig,
+                clear_figure=False
+            )
+
+            time.sleep(0.08)
+
+        plt.close(fig)
+
+        st.success(
+            f"Visual scan complete — "
+            f"{int(predictions.sum())} model-flagged "
+            f"higher-response patterns in the full demo sample."
+        )
 
         # ----------------------------------
         # VISUALIZATIONS
