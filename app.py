@@ -202,6 +202,67 @@ if uploaded_image is not None:
         "Candidate objects detected",
         len(detected_contours)
     )
+    
+    # ------------------------------------------
+    # OBJECT SHAPE MEASUREMENTS
+    # ------------------------------------------
+
+    measurement_rows = []
+
+    for index, contour in enumerate(detected_contours, start=1):
+        area = cv2.contourArea(contour)
+        perimeter = cv2.arcLength(contour, True)
+
+        x, y, width, height = cv2.boundingRect(contour)
+
+        # Estimate the object's long and short dimensions
+        rectangle = cv2.minAreaRect(contour)
+        dimension_a, dimension_b = rectangle[1]
+
+        length_px = max(dimension_a, dimension_b)
+        width_px = min(dimension_a, dimension_b)
+
+        aspect_ratio = (
+            length_px / width_px
+            if width_px > 0
+            else 0
+        )
+
+        circularity = (
+            4 * np.pi * area / (perimeter ** 2)
+            if perimeter > 0
+            else 0
+        )
+
+        measurement_rows.append({
+            "Object": index,
+            "Area (px²)": round(area, 2),
+            "Length (px)": round(length_px, 2),
+            "Width (px)": round(width_px, 2),
+            "Aspect ratio": round(aspect_ratio, 2),
+            "Circularity": round(circularity, 2)
+        })
+
+    st.subheader("Object measurements")
+
+    if measurement_rows:
+        measurements_df = pd.DataFrame(measurement_rows)
+
+        st.dataframe(
+            measurements_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            "Dimensions are in pixels because no microscope "
+            "calibration has been provided."
+        )
+    else:
+        st.warning(
+            "No objects passed the current detection filters."
+        )
+
 
     st.image(
         binary_mask,
