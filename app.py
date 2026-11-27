@@ -110,8 +110,10 @@ uploaded_image = st.file_uploader(
     type=["png", "jpg", "jpeg", "tif", "tiff"]
 )
 
+
 if uploaded_image is not None:
     from PIL import Image
+    import cv2
 
     image = Image.open(uploaded_image).convert("RGB")
 
@@ -122,6 +124,95 @@ if uploaded_image is not None:
     )
 
     st.success("Image loaded successfully.")
+
+    # ------------------------------------------
+    # AUTOMATED CELL-LIKE OBJECT DETECTION
+    # ------------------------------------------
+
+    image_rgb = np.array(image)
+
+    gray = cv2.cvtColor(
+        image_rgb,
+        cv2.COLOR_RGB2GRAY
+    )
+
+    blurred = cv2.GaussianBlur(
+        gray,
+        (5, 5),
+        0
+    )
+
+    _, binary_mask = cv2.threshold(
+        blurred,
+        0,
+        255,
+        cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
+    )
+
+    contours, _ = cv2.findContours(
+        binary_mask,
+        cv2.RETR_EXTERNAL,
+        cv2.CHAIN_APPROX_SIMPLE
+    )
+
+    detected_contours = []
+
+    for contour in contours:
+        area = cv2.contourArea(contour)
+
+        x, y, width, height = cv2.boundingRect(contour)
+
+        if area < 8 or area > 600:
+            continue
+
+        ratio = max(width, height) / max(
+            min(width, height), 1
+        )
+
+        if ratio < 1.2:
+            continue
+
+        detected_contours.append(contour)
+
+    outlined_image = image_rgb.copy()
+
+    cv2.drawContours(
+        outlined_image,
+        detected_contours,
+        -1,
+        (56, 189, 248),
+        2
+    )
+
+    st.divider()
+    st.subheader("Image segmentation results")
+
+    st.caption(
+        "Cyan outlines indicate candidate cell-like objects "
+        "detected by image processing."
+    )
+
+    st.image(
+        outlined_image,
+        caption="Detected object boundaries",
+        use_container_width=True
+    )
+
+    st.metric(
+        "Candidate objects detected",
+        len(detected_contours)
+    )
+
+    st.image(
+        binary_mask,
+        caption="Binary segmentation mask",
+        use_container_width=True
+    )
+
+    st.info(
+        "These are image-processing candidates, "
+        "not confirmed bacterial cells or resistance predictions."
+    )
 
 else:
     st.info(
