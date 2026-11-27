@@ -281,6 +281,258 @@ else:
         "You can still use the existing demo analysis."
     )
 
+# ==========================================
+# MICROTRACE — PRESET TIME-LAPSE SIMULATOR
+# ==========================================
+
+import io
+import random
+from PIL import Image, ImageDraw
+
+st.divider()
+st.header("Time-lapse Simulation Lab")
+
+st.caption(
+    "Explore schematic bacterial morphology and movement. "
+    "This simulation is independent of uploaded-image analysis."
+)
+
+simulation_presets = {
+    "Escherichia coli": {
+        "shape": "short rods",
+        "length": 18,
+        "width": 8,
+        "color": (56, 189, 248)
+    },
+    "Staphylococcus aureus": {
+        "shape": "round cocci",
+        "length": 12,
+        "width": 12,
+        "color": (167, 139, 250)
+    },
+    "Pseudomonas aeruginosa": {
+        "shape": "long rods",
+        "length": 27,
+        "width": 7,
+        "color": (45, 212, 191)
+    }
+}
+
+simulation_species = st.selectbox(
+    "Choose a morphology preset",
+    list(simulation_presets.keys()),
+    key="simulation_species"
+)
+
+simulation_duration = st.slider(
+    "Simulation length (frames)",
+    min_value=20,
+    max_value=60,
+    value=36,
+    step=4
+)
+
+if st.button("Generate time-lapse", type="primary"):
+
+    preset = simulation_presets[simulation_species]
+
+    random.seed(24)
+    np.random.seed(24)
+
+    canvas_width = 720
+    canvas_height = 400
+
+    cell_count = 32
+    maximum_cells = 58
+
+    cells = []
+
+    for i in range(cell_count):
+        cells.append({
+            "x": random.uniform(35, canvas_width - 35),
+            "y": random.uniform(35, canvas_height - 35),
+            "vx": random.uniform(-1.8, 1.8),
+            "vy": random.uniform(-1.4, 1.4),
+            "angle": random.uniform(0, 360),
+            "trail": []
+        })
+
+    frames = []
+
+    for frame_number in range(simulation_duration):
+
+        frame = Image.new(
+            "RGB",
+            (canvas_width, canvas_height),
+            "#101820"
+        )
+
+        draw = ImageDraw.Draw(frame)
+
+        # Subtle microscopy-style background
+        for dot in range(90):
+            dx = random.randint(0, canvas_width - 1)
+            dy = random.randint(0, canvas_height - 1)
+
+            draw.point(
+                (dx, dy),
+                fill=(28, 48, 60)
+            )
+
+        # Move cells and draw their trails
+        for cell in cells:
+
+            cell["x"] += cell["vx"]
+            cell["y"] += cell["vy"]
+            cell["angle"] += random.uniform(-5, 5)
+
+            # Bounce gently from field boundaries
+            if cell["x"] < 20 or cell["x"] > canvas_width - 20:
+                cell["vx"] *= -1
+
+            if cell["y"] < 20 or cell["y"] > canvas_height - 20:
+                cell["vy"] *= -1
+
+            cell["x"] = max(
+                20,
+                min(canvas_width - 20, cell["x"])
+            )
+
+            cell["y"] = max(
+                20,
+                min(canvas_height - 20, cell["y"])
+            )
+
+            cell["trail"].append(
+                (int(cell["x"]), int(cell["y"]))
+            )
+
+            cell["trail"] = cell["trail"][-7:]
+
+            if len(cell["trail"]) > 1:
+                draw.line(
+                    cell["trail"],
+                    fill=(35, 85, 105),
+                    width=1
+                )
+
+            # Draw each cell on a small transparent layer
+            cell_layer = Image.new(
+                "RGBA",
+                (40, 40),
+                (0, 0, 0, 0)
+            )
+
+            cell_draw = ImageDraw.Draw(cell_layer)
+
+            color = preset["color"]
+
+            if preset["shape"] == "round cocci":
+
+                cell_draw.ellipse(
+                    (13, 13, 27, 27),
+                    fill=color + (230,),
+                    outline=(220, 240, 255, 220)
+                )
+
+            else:
+
+                cell_draw.rounded_rectangle(
+                    (
+                        20 - preset["length"] // 2,
+                        20 - preset["width"] // 2,
+                        20 + preset["length"] // 2,
+                        20 + preset["width"] // 2
+                    ),
+                    radius=preset["width"] // 2,
+                    fill=color + (230,),
+                    outline=(220, 240, 255, 220)
+                )
+
+            rotated_cell = cell_layer.rotate(
+                cell["angle"],
+                resample=Image.Resampling.BICUBIC
+            )
+
+            frame.paste(
+                rotated_cell,
+                (
+                    int(cell["x"] - 20),
+                    int(cell["y"] - 20)
+                ),
+                rotated_cell
+            )
+
+        # Illustrative division events
+        if (
+            frame_number > 0
+            and frame_number % 9 == 0
+            and len(cells) < maximum_cells
+        ):
+
+            parent = random.choice(cells)
+
+            cells.append({
+                "x": parent["x"] + random.uniform(-8, 8),
+                "y": parent["y"] + random.uniform(-8, 8),
+                "vx": -parent["vx"],
+                "vy": -parent["vy"],
+                "angle": parent["angle"],
+                "trail": []
+            })
+
+        # Add a small frame label
+        draw = ImageDraw.Draw(frame)
+
+        draw.text(
+            (18, 15),
+            f"MICROTRACE | FRAME {frame_number + 1:02d}",
+            fill="#7DD3FC"
+        )
+
+        draw.text(
+            (18, canvas_height - 25),
+            f"Illustrative population: {len(cells)}",
+            fill="#9FB3C8"
+        )
+
+        frames.append(frame)
+
+    # Export the animation as a GIF
+    gif_buffer = io.BytesIO()
+
+    frames[0].save(
+        gif_buffer,
+        format="GIF",
+        save_all=True,
+        append_images=frames[1:],
+        duration=100,
+        loop=0,
+        optimize=True
+    )
+
+    gif_bytes = gif_buffer.getvalue()
+
+    st.subheader("Generated time-lapse")
+
+    st.image(
+        gif_bytes,
+        caption=f"{simulation_species} — schematic simulation",
+        use_container_width=True
+    )
+
+    st.download_button(
+        "Download time-lapse GIF",
+        data=gif_bytes,
+        file_name="microtrace_time_lapse.gif",
+        mime="image/gif"
+    )
+
+    st.success(
+        "Time-lapse generated. "
+        "This is a visual simulation, not experimental footage."
+    )
+
 # ------------------------------------------
 # MODEL TRAINING FUNCTION
 # ------------------------------------------
