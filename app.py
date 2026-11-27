@@ -94,6 +94,42 @@ st.sidebar.info(
 )
 
 # ------------------------------------------
+# MICROSCOPY IMAGE UPLOAD
+# ------------------------------------------
+
+st.divider()
+st.subheader("Microscopy Image Explorer")
+
+st.caption(
+    "Upload a microscopy image to begin "
+    "the image-processing workflow."
+)
+
+uploaded_image = st.file_uploader(
+    "Choose a microscopy image",
+    type=["png", "jpg", "jpeg", "tif", "tiff"]
+)
+
+if uploaded_image is not None:
+    from PIL import Image
+
+    image = Image.open(uploaded_image).convert("RGB")
+
+    st.image(
+        image,
+        caption="Uploaded microscopy image",
+        use_container_width=True
+    )
+
+    st.success("Image loaded successfully.")
+
+else:
+    st.info(
+        "No image uploaded yet. "
+        "You can still use the existing demo analysis."
+    )
+
+# ------------------------------------------
 # MODEL TRAINING FUNCTION
 # ------------------------------------------
 
